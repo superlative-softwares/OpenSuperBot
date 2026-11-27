@@ -60,3 +60,6 @@ extension/**/*.pem
 
 # The folder scripts/start.sh mounts into the server's container for a model sign-in file.
 .openbot/
+
+# Notes and settings kept on one machine only, such as CLAUDE.local.md.
+*.local.*
