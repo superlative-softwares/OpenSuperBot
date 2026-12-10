@@ -14,6 +14,7 @@
  */
 import {
   AiBrain01Icon,
+  AiGenerativeIcon,
   AiImageIcon,
   Alert02Icon,
   AlertDiamondIcon,
@@ -22,6 +23,7 @@ import {
   ArrowDataTransferHorizontalIcon,
   ArrowDown01Icon,
   ArrowDown02Icon,
+  ArrowDownRight01Icon,
   ArrowExpandIcon,
   ArrowLeft01Icon,
   ArrowLeft02Icon,
@@ -75,11 +77,13 @@ import {
   Cursor01Icon,
   DashboardSpeed01Icon,
   DashboardSquare01Icon,
+  DashboardSquare02Icon,
   DashboardSquareRemoveIcon,
   Database01Icon,
   DatabaseLockedIcon,
   Delete02Icon,
   Doc01Icon,
+  DocumentValidationIcon,
   Download01Icon,
   Eraser01Icon,
   File01Icon,
@@ -88,15 +92,22 @@ import {
   FileBracesIcon,
   FileRemoveIcon,
   FileScriptIcon,
+  Files01Icon,
   FileValidationIcon,
   FilterIcon,
+  FilterRemoveIcon,
   FingerPrintIcon,
   Flag01Icon,
   FlashIcon,
   FloppyDiskIcon,
   Folder01Icon,
+  FolderLibraryIcon,
   FolderSearchIcon,
+  GitBranchIcon,
+  GitCommitIcon,
+  GitCompareIcon,
   GithubIcon,
+  GitPullRequestIcon,
   Globe02Icon,
   GlobeOffIcon,
   GoogleDriveIcon,
@@ -108,6 +119,7 @@ import {
   HierarchySquare02Icon,
   HistoryIcon,
   Home01Icon,
+  HtmlFile01Icon,
   IdIcon,
   Image01Icon,
   ImageOffIcon,
@@ -117,6 +129,7 @@ import {
   KeyboardIcon,
   LaptopIcon,
   Layers01Icon,
+  LayoutGridIcon,
   LeftToRightListBulletIcon,
   LeftToRightListNumberIcon,
   LifebuoyIcon,
@@ -130,6 +143,8 @@ import {
   Mail01Icon,
   MailAdd01Icon,
   MailRemove01Icon,
+  MailSend01Icon,
+  Maximize01Icon,
   Megaphone01Icon,
   Menu01Icon,
   Menu02Icon,
@@ -142,6 +157,7 @@ import {
   Mic01Icon,
   MicOff01Icon,
   MicrosoftTeamsIcon,
+  Minimize01Icon,
   MinusSignCircleIcon,
   MoreHorizontalIcon,
   Mortarboard02Icon,
@@ -152,6 +168,7 @@ import {
   Notion01Icon,
   PackageIcon,
   PaintBoardIcon,
+  PauseCircleIcon,
   PauseIcon,
   Pdf01Icon,
   PencilEdit02Icon,
@@ -164,9 +181,11 @@ import {
   PlusSignIcon,
   Ppt01Icon,
   PresentationBarChart01Icon,
+  ProfileIcon,
   Progress01Icon,
   Pulse01Icon,
   PuzzleIcon,
+  QuoteDownIcon,
   Radar01Icon,
   RecordIcon,
   RefreshIcon,
@@ -192,11 +211,13 @@ import {
   SlackIcon,
   SlidersHorizontalIcon,
   SmartPhone01Icon,
+  Sorting05Icon,
   SourceCodeIcon,
   SparklesIcon,
   SquareLock02Icon,
   SquareUnlock02Icon,
   StarIcon,
+  StopCircleIcon,
   StopIcon,
   SunMoonIcon,
   TableIcon,
@@ -205,6 +226,8 @@ import {
   Target02Icon,
   TeacherIcon,
   TextIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
   Tick02Icon,
   TickDouble02Icon,
   TimeScheduleIcon,
@@ -219,6 +242,7 @@ import {
   UserIcon,
   UserMinus01Icon,
   UserMultipleIcon,
+  UserQuestion01Icon,
   UserSettings01Icon,
   UserShield01Icon,
   Video01Icon,
@@ -299,6 +323,7 @@ export const IconAdjustmentsHorizontal = defineIcon(
   "adjustments-horizontal",
   SlidersHorizontalIcon,
 );
+export const IconAiGenerative = defineIcon("ai-generative", AiGenerativeIcon);
 export const IconAlertOctagon = defineIcon("alert-octagon", AlertDiamondIcon);
 export const IconAlertTriangle = defineIcon("alert-triangle", Alert02Icon);
 export const IconAlertTriangleFilled = defineIcon(
@@ -310,6 +335,10 @@ export const IconApps = defineIcon("apps", DashboardSquare01Icon);
 export const IconAppsOff = defineIcon("apps-off", DashboardSquareRemoveIcon);
 export const IconArchive = defineIcon("archive", Archive02Icon);
 export const IconArrowDown = defineIcon("arrow-down", ArrowDown02Icon);
+export const IconArrowDownRight = defineIcon(
+  "arrow-down-right",
+  ArrowDownRight01Icon,
+);
 export const IconArrowLeft = defineIcon("arrow-left", ArrowLeft02Icon);
 export const IconArrowRight = defineIcon("arrow-right", ArrowRight02Icon);
 export const IconArrowsExchange = defineIcon(
@@ -320,6 +349,7 @@ export const IconArrowsMaximize = defineIcon(
   "arrows-maximize",
   ArrowExpandIcon,
 );
+export const IconArrowsSort = defineIcon("arrows-sort", Sorting05Icon);
 export const IconArrowsVertical = defineIcon(
   "arrows-vertical",
   ArrowUpDownIcon,
@@ -434,6 +464,10 @@ export const IconDeviceMobileMessage = defineIcon(
   MessageNotification01Icon,
 );
 export const IconDevices = defineIcon("devices", ComputerPhoneSyncIcon);
+export const IconDocumentValidation = defineIcon(
+  "document-validation",
+  DocumentValidationIcon,
+);
 export const IconDots = defineIcon("dots", MoreHorizontalIcon);
 export const IconDownload = defineIcon("download", Download01Icon);
 export const IconEraser = defineIcon("eraser", Eraser01Icon);
@@ -445,21 +479,32 @@ export const IconFile = defineIcon("file", File01Icon);
 export const IconFileCheck = defineIcon("file-check", FileValidationIcon);
 export const IconFileOff = defineIcon("file-off", FileRemoveIcon);
 export const IconFilePlus = defineIcon("file-plus", FileAddIcon);
+export const IconFiles = defineIcon("files", Files01Icon);
 export const IconFileText = defineIcon("file-text", File02Icon);
 export const IconFileTypeCsv = defineIcon("file-type-csv", Csv01Icon);
 export const IconFileTypeDocx = defineIcon("file-type-docx", Doc01Icon);
+export const IconFileTypeHtml = defineIcon("file-type-html", HtmlFile01Icon);
 export const IconFileTypePdf = defineIcon("file-type-pdf", Pdf01Icon);
 export const IconFileTypePpt = defineIcon("file-type-ppt", Ppt01Icon);
 export const IconFileTypeXls = defineIcon("file-type-xls", Xls01Icon);
 export const IconFilter = defineIcon("filter", FilterIcon);
+export const IconFilterOff = defineIcon("filter-off", FilterRemoveIcon);
 export const IconFingerprint = defineIcon("fingerprint", FingerPrintIcon);
 export const IconFlag = defineIcon("flag", Flag01Icon);
 export const IconFolder = defineIcon("folder", Folder01Icon);
 export const IconFolderFilled = defineIcon("folder-filled", Folder01Icon, {
   filled: true,
 });
+export const IconFolders = defineIcon("folders", FolderLibraryIcon);
 export const IconFolderSearch = defineIcon("folder-search", FolderSearchIcon);
 export const IconGauge = defineIcon("gauge", DashboardSpeed01Icon);
+export const IconGitBranch = defineIcon("git-branch", GitBranchIcon);
+export const IconGitCommit = defineIcon("git-commit", GitCommitIcon);
+export const IconGitCompare = defineIcon("git-compare", GitCompareIcon);
+export const IconGitPullRequest = defineIcon(
+  "git-pull-request",
+  GitPullRequestIcon,
+);
 export const IconHandStop = defineIcon("hand-stop", HandIcon);
 export const IconHeartbeat = defineIcon("heartbeat", Pulse01Icon);
 export const IconHelpCircle = defineIcon("help-circle", HelpCircleIcon);
@@ -472,6 +517,11 @@ export const IconInfoCircle = defineIcon("info-circle", InformationCircleIcon);
 export const IconJson = defineIcon("json", FileBracesIcon);
 export const IconKey = defineIcon("key", Key01Icon);
 export const IconKeyboard = defineIcon("keyboard", KeyboardIcon);
+export const IconLayoutCollage = defineIcon("layout-collage", LayoutGridIcon);
+export const IconLayoutDashboard = defineIcon(
+  "layout-dashboard",
+  DashboardSquare02Icon,
+);
 export const IconLayoutGrid = defineIcon("layout-grid", GridViewIcon);
 export const IconLayoutList = defineIcon("layout-list", ListViewIcon);
 export const IconLayoutSidebar = defineIcon("layout-sidebar", SidebarLeftIcon);
@@ -483,6 +533,7 @@ export const IconListDetails = defineIcon(
   "list-details",
   LeftToRightListBulletIcon,
 );
+export const IconListSquare = defineIcon("list-square", ProfileIcon);
 export const IconListNumbers = defineIcon(
   "list-numbers",
   LeftToRightListNumberIcon,
@@ -499,7 +550,9 @@ export const IconLogout = defineIcon("logout", Logout01Icon);
 export const IconMail = defineIcon("mail", Mail01Icon);
 export const IconMailOff = defineIcon("mail-off", MailRemove01Icon);
 export const IconMailPlus = defineIcon("mail-plus", MailAdd01Icon);
+export const IconMailShare = defineIcon("mail-share", MailSend01Icon);
 export const IconMarkdown = defineIcon("markdown", FileScriptIcon);
+export const IconMaximize = defineIcon("maximize", Maximize01Icon);
 export const IconMenu2 = defineIcon("menu-2", Menu02Icon);
 export const IconMessage = defineIcon("message", Message01Icon);
 export const IconMessageChatbot = defineIcon("message-chatbot", BotIcon);
@@ -513,6 +566,7 @@ export const IconMessageQuestion = defineIcon(
 export const IconMessages = defineIcon("messages", Message02Icon);
 export const IconMicrophone = defineIcon("microphone", Mic01Icon);
 export const IconMicrophoneOff = defineIcon("microphone-off", MicOff01Icon);
+export const IconMinimize = defineIcon("minimize", Minimize01Icon);
 export const IconMoodSad = defineIcon("mood-sad", Sad01Icon);
 export const IconNetwork = defineIcon("network", NetworkIcon);
 export const IconNotes = defineIcon("notes", Note01Icon);
@@ -527,6 +581,20 @@ export const IconPinFilled = defineIcon("pin-filled", PinIcon, {
 });
 export const IconPinnedOff = defineIcon("pinned-off", PinOffIcon);
 export const IconPlayerPause = defineIcon("player-pause", PauseIcon);
+/*
+ * A stopped thing's status, in the tile a task's card, row and link draw their state in. The plain
+ * stop square read there as an empty checkbox (found in the product, 2026-12-09), so a status says
+ * stop in a circle: the person's own stop, and OpenBot's, which is paused until a reply carries it
+ * on. The square stays on the Stop buttons, beside their word.
+ */
+export const IconPlayerStopCircle = defineIcon(
+  "player-stop-circle",
+  StopCircleIcon,
+);
+export const IconPlayerPauseCircle = defineIcon(
+  "player-pause-circle",
+  PauseCircleIcon,
+);
 export const IconPlayerPlay = defineIcon("player-play", PlayIcon);
 export const IconPlayerRecord = defineIcon("player-record", RecordIcon);
 export const IconPlayerRecordFilled = defineIcon(
@@ -550,6 +618,7 @@ export const IconPresentation = defineIcon(
 );
 export const IconProgress = defineIcon("progress", Progress01Icon);
 export const IconPuzzle = defineIcon("puzzle", PuzzleIcon);
+export const IconQuote = defineIcon("quote", QuoteDownIcon);
 export const IconRadar = defineIcon("radar", Radar01Icon);
 export const IconRefresh = defineIcon("refresh", RefreshIcon);
 export const IconReload = defineIcon("reload", ReloadIcon);
@@ -588,6 +657,8 @@ export const IconTarget = defineIcon("target", Target01Icon);
 export const IconTargetArrow = defineIcon("target-arrow", Target02Icon);
 export const IconTerminal2 = defineIcon("terminal-2", ComputerTerminal01Icon);
 export const IconTextCaption = defineIcon("text-caption", TextIcon);
+export const IconThumbDown = defineIcon("thumb-down", ThumbsDownIcon);
+export const IconThumbUp = defineIcon("thumb-up", ThumbsUpIcon);
 export const IconToggleRight = defineIcon("toggle-right", ToggleOnIcon);
 export const IconTool = defineIcon("tool", Wrench01Icon);
 export const IconTrash = defineIcon("trash", Delete02Icon);
@@ -601,6 +672,7 @@ export const IconUserCircle = defineIcon("user-circle", UserCircleIcon);
 export const IconUserCog = defineIcon("user-cog", UserSettings01Icon);
 export const IconUserMinus = defineIcon("user-minus", UserMinus01Icon);
 export const IconUserPlus = defineIcon("user-plus", UserAdd01Icon);
+export const IconUserQuestion = defineIcon("user-question", UserQuestion01Icon);
 export const IconUsers = defineIcon("users", UserGroupIcon);
 export const IconUsersGroup = defineIcon("users-group", UserMultipleIcon);
 export const IconUserShield = defineIcon("user-shield", UserShield01Icon);

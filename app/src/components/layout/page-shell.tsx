@@ -1,9 +1,21 @@
-import { IconChevronLeft } from "@/components/icons";
-import { Link, type LinkProps } from "@tanstack/react-router";
+import {
+  Link,
+  type LinkOptions,
+  type LinkProps,
+  useRouter,
+} from "@tanstack/react-router";
 import type * as React from "react";
+import { IconChevronLeft, IconPlus } from "@/components/icons";
+import { useConversationBackLabel } from "@/lib/channels/conversation-name";
+import { isOutsideApp, useBackTo, useOpenedFrom } from "@/lib/history-trail";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
-import { PageColumn, PageHeader, type ShellWidth } from "./page-parts";
+import {
+  PageColumn,
+  PageHeader,
+  type ShellWidth,
+  WIDE_COLUMN,
+} from "./page-parts";
 import { SidebarToggle, useSidebarToggleVisible } from "./sidebar-toggle";
 
 /**
@@ -25,17 +37,24 @@ import { SidebarToggle, useSidebarToggleVisible } from "./sidebar-toggle";
 export function PageShell({
   action,
   children,
-  className,
+  className: given,
   description,
+  learnMore,
+  media,
   title,
   width = "prose",
-  backButton,
+  backButton: ownBackButton,
 }: {
   /** Sits on the title's baseline. For the page's one primary verb, if it has one. */
   action?: React.ReactNode;
+  /** A mark beside the title, for a page about one app: its logo tile. */
+  media?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** One short sentence under the title. */
   description?: React.ReactNode;
+  /** The longer explanation, behind "Learn more" after the description. */
+  learnMore?: React.ReactNode;
   title: string;
   width?: ShellWidth;
   backButton?: {
@@ -45,6 +64,9 @@ export function PageShell({
     disabled?: boolean;
   };
 }) {
+  // `wide` is the prose column made wider: its class comes after the column's own, and wins.
+  const className = width === "wide" ? cn(WIDE_COLUMN, given) : given;
+  const backButton = useBackToOpener(ownBackButton);
   /*
    * The bar carries the toggle and the Back link, and is drawn when it has at least one of them.
    * The screens with a Back link already drew exactly this bar, so for them nothing changes; what
@@ -62,26 +84,61 @@ export function PageShell({
    */
   const showToggle = useSidebarToggleVisible();
   const bar = showToggle || !!backButton;
+  /*
+   * The address, without its search: another page opens at its top (`PageColumn`'s `page`). Read
+   * as the shell renders, which a new address always makes it do, and from no router at all where a
+   * page is drawn outside one (Desktop's setup window draws Settings pages that way): `useRouter`
+   * answers nothing there, where `useRouterState` would throw.
+   */
+  const page = useRouter({ warn: false })?.state.location.pathname;
 
   const header = (
-    <PageHeader title={title} action={action} description={description} />
+    <PageHeader
+      title={title}
+      action={action}
+      description={description}
+      learnMore={learnMore}
+      media={media}
+    />
   );
 
+  /*
+   * The Back link is often a name somebody chose (a Bot's, on every page under it), and a name can
+   * be 80 characters. It takes the bar's width and no more, and gives way with an ellipsis, as a
+   * long name does in the sidebar; the link still says the whole name to a screen reader.
+   */
+  const backClass = "min-w-0 max-w-full shrink";
+  const backLabel = <span className="truncate">{backButton?.label}</span>;
+  /*
+   * Back is a link to the page it names. When that page is the one before this in the history, it
+   * goes back to it instead, so it comes back as it was left and Forward still returns here.
+   */
+  const backTo = useBackTo(backButton?.linkProps as LinkOptions | undefined);
   const barRow = bar ? (
     <div className="max-w-7xl w-full h-14 flex items-center gap-1 px-3">
       {showToggle ? <SidebarToggle /> : null}
       {!backButton ? null : backButton.disabled ? (
-        <Button disabled variant="ghost">
+        <Button className={backClass} disabled variant="ghost">
           <IconChevronLeft />
-          {backButton.label}
+          {backLabel}
         </Button>
       ) : (
         <Button
+          className={backClass}
           variant="ghost"
-          render={(props) => <Link {...backButton.linkProps} {...props} />}
+          render={(props) => (
+            <Link
+              {...backButton.linkProps}
+              {...props}
+              onClick={(event) => {
+                backTo?.(event);
+                props.onClick?.(event);
+              }}
+            />
+          )}
         >
           <IconChevronLeft />
-          {backButton.label}
+          {backLabel}
         </Button>
       )}
     </div>
@@ -108,7 +165,7 @@ export function PageShell({
   return (
     <>
       {barRow}
-      <PageColumn bar={bar} className={className}>
+      <PageColumn bar={bar} className={className} page={page}>
         {header}
         {children}
       </PageColumn>
@@ -116,4 +173,67 @@ export function PageShell({
   );
 }
 
-export { PageCard, PageEmpty, PageRows, PageSection } from "./page-parts";
+type BackButton = {
+  linkProps: LinkProps;
+  label: string;
+  disabled?: boolean;
+};
+
+/**
+ * A page opened from inside a conversation goes back to it: its Back bar names the conversation
+ * and returns there, in place of the page's own parent (Apps, Skills, Setup) or of no Back at all
+ * (a Bot's page, Memory). See `useOpenedFrom` in lib/history-trail.ts, which says why. A page whose
+ * own Back already goes to that conversation keeps it, with whatever place in it it names.
+ * Settings and Admin keep theirs: their Back to app already goes back to the conversation.
+ */
+function useBackToOpener(own: BackButton | undefined): BackButton | undefined {
+  const router = useRouter({ warn: false });
+  const opener = useOpenedFrom();
+  const label = useConversationBackLabel(opener);
+  const here = router?.state.location.pathname ?? "";
+  if (!opener || !label || own?.disabled || isOutsideApp(here)) return own;
+  const ownPath = own
+    ? router?.buildLocation(own.linkProps as never).pathname
+    : undefined;
+  if (ownPath === opener) return own;
+  return { label, linkProps: { to: opener } as unknown as LinkProps };
+}
+
+/**
+ * A list page's main add action, for `PageShell`'s `action`: one filled button with a plus and a
+ * short label ("New Bot", "Add fact"). Drawn here, once, so every list page draws it the same way:
+ * the default variant and the page-action size (the layout skill, Procedure 4). It is a link to the
+ * screen where the thing is made, or, given `onClick`, opens what the page opens itself.
+ *
+ * One per page. The same add in an empty state is an outlined `Button size="sm"`, so the page still
+ * has one filled button. It lives here, not in `page-parts.tsx`, because a link needs the router and
+ * that file imports none.
+ */
+export function PageAddButton({
+  children,
+  link,
+  onClick,
+}: { children: React.ReactNode } & (
+  | { link: LinkProps; onClick?: never }
+  | { onClick: () => void; link?: never }
+)) {
+  return link ? (
+    <Button render={(props) => <Link {...link} {...props} />} size="lg">
+      <IconPlus />
+      {children}
+    </Button>
+  ) : (
+    <Button onClick={onClick} size="lg">
+      <IconPlus />
+      {children}
+    </Button>
+  );
+}
+
+export {
+  PageCard,
+  PageEmpty,
+  PageIntro,
+  PageRows,
+  PageSection,
+} from "./page-parts";

@@ -1,18 +1,13 @@
-import {
-  IconChevronRight,
-  IconClock,
-  IconPlayerPause,
-} from "@/components/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment } from "react";
+import { IconChevronRight, IconClock } from "@/components/icons";
 import { LoadingRows } from "@/components/layout/loading-rows";
 import {
   PageEmpty,
   PageRows,
   PageSection,
 } from "@/components/layout/page-shell";
-import { goalStatusOf } from "@/components/responsibilities/goal-page";
 import { KIND_LABEL } from "@/components/responsibilities/triggers";
 import { useGoalTriggers } from "@/components/responsibilities/use-goal-reads";
 import {
@@ -24,18 +19,18 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
 import { Separator } from "@/components/ui/separator";
 import { type AgentProfile, agentListQueryOptions } from "@/lib/agents/queries";
+import { useGoalEventSources } from "@/lib/deployment/queries";
 import { loadFailure } from "@/lib/load-failure";
 import { proactiveSettingsQueryOptions } from "@/lib/proactive";
 import {
   type ResponsibilityRecord,
   responsibilitiesQueryOptions,
 } from "@/lib/responsibilities";
-import { describeEvent } from "@/lib/routines/events";
+import { describeEvent, subscriptionStarts } from "@/lib/routines/events";
 import {
   goalCanEnd,
   goalStarts,
@@ -46,6 +41,7 @@ import {
   type RoutineRecord,
   routinesQueryOptions,
 } from "@/lib/routines/queries";
+import { STOPPED_STATUS } from "@/lib/run-stop";
 import { NewRoutineButton } from "./new-routine-button";
 import { lastRunLabel, scheduleWords } from "./routine-page";
 
@@ -90,10 +86,7 @@ function RoutineItem({
       }
       size="sm"
     >
-      <ItemMedia variant="icon">
-        {routine.enabled ? <IconClock /> : <IconPlayerPause />}
-      </ItemMedia>
-      <ItemContent className={routine.enabled ? "" : "opacity-60"}>
+      <ItemContent>
         {/* The clamp is on the words: on the title itself it undid the gap before the kind label. */}
         <ItemTitle>
           <span className="line-clamp-2">{routine.title ?? does}</span>
@@ -106,7 +99,9 @@ function RoutineItem({
           <ItemDescription className="line-clamp-1">{does}</ItemDescription>
         ) : null}
         {/* Only a last run worth stopping for: a quiet success is in the details. */}
-        {outcome === "failed" || outcome === "skipped" ? (
+        {outcome === "failed" ||
+        outcome === "skipped" ||
+        outcome === STOPPED_STATUS ? (
           <ItemDescription className={lastRun.className}>
             {lastRun.text}
           </ItemDescription>
@@ -160,16 +155,23 @@ function GoalItem({
       goalCanEnd(goal, routines, undefined) &&
       !goal.endsWhenMet);
   const triggers = useGoalTriggers(goal.id, { enabled: triggersDecide });
-  const Icon = goalStatusOf(goal.status).icon;
+  const enabled = triggers.data?.filter((trigger) => trigger.enabled);
+  const matched = useGoalEventSources();
   const starts =
     goal.status === "active"
       ? goalStarts(
           goal,
-          triggers.data
-            ?.filter((trigger) => trigger.enabled)
-            .map((trigger) => `${KIND_LABEL[trigger.kind]} trigger`),
+          enabled?.map((trigger) => `${KIND_LABEL[trigger.kind]} trigger`),
           routines,
           describeEvent,
+          // A subscription nothing sends events for is not named as what starts it.
+          (subscription) =>
+            !matched ||
+            subscriptionStarts(
+              subscription,
+              matched,
+              (enabled ?? []).map((trigger) => trigger.kind),
+            ),
         )
       : null;
   const line = [
@@ -194,10 +196,7 @@ function GoalItem({
       }
       size="sm"
     >
-      <ItemMedia variant="icon">
-        <Icon />
-      </ItemMedia>
-      <ItemContent className={goal.status === "active" ? "" : "opacity-60"}>
+      <ItemContent>
         <ItemTitle>
           {goal.title}
           <span className="font-normal text-muted-foreground text-xs">
@@ -272,7 +271,7 @@ export function RoutinesList({
   const failed = [
     routines.error ? "routines" : null,
     goals.error ? "goals" : null,
-    checkIns.error ? "check-ins" : null,
+    checkIns.error ? "proactive checks" : null,
   ].filter((name): name is string => name !== null);
 
   return (
@@ -334,7 +333,7 @@ export function RoutinesList({
                   agentId={agentId}
                   blocked={blocked}
                   botName={bots.get(row.agentId)?.name ?? "A Bot"}
-                  label="Check-in"
+                  label="Proactive"
                   setting={row.checkIn}
                   showBot={showBot}
                 />

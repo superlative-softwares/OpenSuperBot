@@ -640,7 +640,9 @@ export function ComputerTools() {
   useFrontendTool({
     name: "computer_request_secret",
     description:
-      "Ask the person for a single value you must not be told: a password, a one-time code, a card number. " +
+      "Ask the person for a single value you must not be told: a one-time code, a card number. " +
+      "Not for a sign-in's password: on a sign-in page call computer_request_sign_in instead, if you " +
+      "hold it. " +
       `${SECRET_FIELD_BY_REF} Add a short label for what you need. ` +
       "They type it into a masked box that goes straight to the page. " +
       "You will never see the value, and you must not ask for it any other way. Prefer this over a " +
@@ -742,15 +744,18 @@ export function ComputerTools() {
   useFrontendTool({
     name: "computer_request_help",
     description:
-      "Ask the person to take control of your computer and do something you cannot: sign in, enter a " +
-      "password or a one-time code, or clear a CAPTCHA. Say specifically what you need done. They " +
-      "will drive the browser themselves and hand it back, and you carry on in the same session. " +
+      "Ask the person to take control of your computer and do something you cannot: enter a one-time " +
+      "code, use a passkey, or clear a CAPTCHA. For a sign-in page, call computer_request_sign_in " +
+      "instead, if you hold it: its private form offers a saved login, typing one in once, or taking " +
+      "over. Say specifically what you need done. They will drive the browser themselves and hand it " +
+      "back, and you carry on in the same session. " +
       "Use this INSTEAD of giving up, and instead of ever asking them to type a password to you. " +
       "This call is the only thing that reaches them: until you make it they are not looking at the " +
-      "page and have no way to help, so saying you need them to sign in, or asking whether they would " +
-      "like to proceed, hands over nothing and leaves the page where it is. " +
-      "Also call this whenever the person asks to take over the browser, or to type a password or " +
-      "anything else into it themselves: they are asking for the browser, not for computer_request_secret.",
+      "page and have no way to help, so saying you need them to do something, or asking whether they " +
+      "would like to proceed, hands over nothing and leaves the page where it is. " +
+      "Also call this whenever the person asks to take over the browser on a page that is not a " +
+      "sign-in, or to type something into it themselves: they are asking for the browser, not for " +
+      "computer_request_secret.",
     parameters: z.object({
       reason: z
         .string()
@@ -883,10 +888,15 @@ export function ComputerTools() {
       "same ones the file tools see. Commands run in bash, so pipes and && work. Long output is " +
       "truncated from the start, and a command that runs too long is stopped. " +
       "Installed: Python 3 (`python3`) with pip, openpyxl, pandas, python-docx, python-pptx, " +
-      "matplotlib, pypdf, pdfplumber and reportlab; Node.js and Bun; curl, unzip and the usual " +
-      "Linux tools. There is no LibreOffice, so nothing here calculates spreadsheet formulas: " +
-      "write them with openpyxl and Excel or Google Sheets calculates them when the file is " +
-      "opened. `pip install <package>` adds a Python package. " +
+      "XlsxWriter, matplotlib, pypdf, pdfplumber and reportlab; Node.js and Bun with pptxgenjs, " +
+      "docx and playwright, which a script loads from any directory with require or import, no " +
+      "npm install needed; LibreOffice (`soffice`); curl, unzip and the usual Linux tools. For a " +
+      "real file: .xlsx with XlsxWriter or openpyxl, .pptx with pptxgenjs or python-pptx, .docx " +
+      "with docx or python-docx, and a PDF or PNG of a web page with Playwright, launched as " +
+      '`chromium.launch({ channel: "chromium" })` because that is the installed browser; never ' +
+      "run `playwright install`. Check a file you made by opening it again with the library that " +
+      "reads it, or with `soffice --headless --convert-to pdf <file>`, which also calculates its " +
+      "formulas. `pip install <package>` adds a Python package. " +
       "For package installation, check `id -u` first. As root (0), use " +
       "`apt-get update && apt-get install -y <package>` directly; otherwise use " +
       "`sudo openbot-apt update && sudo openbot-apt install <package>`, which takes package " +

@@ -1,5 +1,6 @@
 import { useCopilotChatConfiguration } from "@copilotkit/react-core/v2";
 import { ANSWERED_DIRECTLY } from "@openbot/shared/subagent";
+import type { SubtaskEndingKind } from "@openbot/shared/subtask-ending";
 import { humanise, readToolName } from "@openbot/shared/tool-name";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
@@ -14,6 +15,7 @@ import {
   StepOutput,
   StepRow,
   stepDetails,
+  stepOpens,
 } from "./tool-activity";
 
 type ToolItem = Extract<VisibleChatItem, { kind: "tool" }>;
@@ -65,24 +67,39 @@ export function SubtaskStep({
     threadId: result?.threadId,
     agentId: chat?.agentId ?? "default",
     live: running,
-    // Opened, its steps are followed closely; closed, often enough for its line to keep up.
-    every: open ? undefined : SUBTASK_LINE_EVERY_MS,
+    // Opened or closed, as often as its line in the folded turn: one read serves both.
+    every: SUBTASK_LINE_EVERY_MS,
   });
   /*
    * READ WHILE IT WORKS, OPEN OR NOT. FOUND ON OPENBOT CLOUD: a Bot gave each row of a table to a
    * subtask, and for minutes the conversation showed nothing but "Working" beside each one, which
    * looked the same as a Bot that had stopped. Its line now counts its steps as it takes them.
    */
+  const ending = step.subtask?.ending;
+  /*
+   * STOPPED, OR NEVER STARTED. FOUND ON OPENBOT CLOUD: eight subtasks were out when the person pressed
+   * Send now, and six of them had not begun. A subtask's thread is made only once it starts, so a
+   * stopped one's thread is read once, closed, with the read its row makes opened: none, or none
+   * with anything in it, and it never started. Until that read answers, or if it fails, it says
+   * Stopped, which is true either way.
+   */
   const thread = useQuery({
     ...options,
-    enabled: (open || running) && options.enabled !== false,
+    enabled:
+      (open || running || ending === "stopped") && options.enabled !== false,
   });
+  const neverStarted =
+    ending === "stopped" &&
+    (thread.data?.missing === true ||
+      (thread.data?.availability === "ready" &&
+        thread.data.messages.length === 0));
   const steps = (thread.data ? toVisibleChatItems(thread.data.messages) : [])
     .filter((item): item is ToolItem => item.kind === "tool")
     .map(stepDetails);
   const count = Math.max(steps.length, result?.steps ?? 0);
   const handedBack =
     result && "handedBack" in result ? result.handedBack : null;
+  const said = running ? undefined : endingSentence(ending, neverStarted);
 
   return (
     <li className="min-w-0">
@@ -115,8 +132,15 @@ export function SubtaskStep({
               answered={result !== null && "answer" in result}
               count={count}
               handedBack={handedBack !== null}
+              model={result && "model" in result ? result.model : undefined}
+              bot={
+                (result && "bot" in result ? result.bot : undefined) ??
+                step.subtask?.bot
+              }
               running={running}
               step={step}
+              neverStarted={neverStarted}
+              doing={running ? steps.at(-1)?.label : undefined}
             />
           </span>
         </summary>
@@ -126,12 +150,20 @@ export function SubtaskStep({
               {step.subtask.task}
             </p>
           ) : null}
+          {said ? <p>{said}</p> : null}
           {handedBack ? <HandedBack {...handedBack} /> : null}
-          {step.output ? <StepOutput output={step.output} /> : null}
+          {step.output ? (
+            <StepOutput output={step.output} stepId={step.id} />
+          ) : null}
           {steps.length ? (
-            <ol className="space-y-2">
-              {foldRereads(steps).map((inner) => (
-                <StepRow active={running} key={inner.id} step={inner} />
+            <ol className="space-y-2 text-sm">
+              {foldRereads(steps).map((inner, _, rows) => (
+                <StepRow
+                  active={running}
+                  chevronRoom={rows.some(stepOpens)}
+                  key={inner.id}
+                  step={inner}
+                />
               ))}
             </ol>
           ) : null}
@@ -182,29 +214,77 @@ export function SubtaskLiveLine({ step }: { step: StepDetails }) {
   );
 }
 
+/** The word beside a subtask that ended any way but finishing, handing back, failing or a refusal. */
+function endingWord(
+  ending: SubtaskEndingKind | undefined,
+  neverStarted: boolean,
+): string | undefined {
+  if (ending === "stopped") return neverStarted ? "Not started" : "Stopped";
+  if (ending === "cut-off") return "Interrupted";
+  if (ending === "unrecognised") return "Ended";
+  return undefined;
+}
+
+/** What an opened subtask says of how it ended, when its answer says nothing a person can read. */
+function endingSentence(
+  ending: SubtaskEndingKind | undefined,
+  neverStarted: boolean,
+): string | undefined {
+  if (ending === "stopped")
+    return neverStarted
+      ? "The turn was stopped before this subtask started."
+      : "The turn was stopped while this subtask was working.";
+  if (ending === "cut-off")
+    return "This subtask was interrupted before its answer came back.";
+  return undefined;
+}
+
 /**
  * How the subtask ended, beside its line. A finished one says only how many steps it took, and one
- * that answered without calling a tool says so: it did the work, so it never reads as no steps.
+ * that answered without calling a tool says so: it did the work, so it never reads as no steps. One
+ * the Bot gave a model of its own names that model first, as the model picker names it. One given to
+ * another of the person's Bots names that Bot before anything else, while it works and after.
+ *
+ * ONE WORD FOR EACH WAY IT CAN END, and the warning colour only for a real failure. Claude Code tells
+ * a person's interrupt apart from an error, and so does this: Stopped and Not started are the
+ * person's Stop (or OpenBot's), Interrupted is a server that went away, Blocked a refusal, and
+ * "Didn't finish" only a subagent that ran and failed. An answer nothing here knows says Ended.
  */
 function SubtaskStatus({
   step,
   running,
+  neverStarted,
   handedBack,
   answered,
   count,
+  model,
+  bot,
+  doing,
 }: {
   step: StepDetails;
   running: boolean;
+  /** Stopped before it began: it has no thread, or nothing in it. */
+  neverStarted: boolean;
+  /**
+   * The step it is on while it works ("Running a command"), from its own thread: said on its row,
+   * closed, as the line under the turn's folded line said it before subtasks were rows of their own.
+   */
+  doing?: string | undefined;
   handedBack: boolean;
   /** It finished with an answer. */
   answered: boolean;
   count: number;
+  /** The model the Bot gave it, when not the conversation's. */
+  model?: string | undefined;
+  /** The other Bot it was given to, when not the asking Bot again. */
+  bot?: string | undefined;
 }) {
   const steps = count > 0 ? `${count} ${count === 1 ? "step" : "steps"}` : "";
+  const by = (said: string) => (bot ? `${bot} · ${said}` : said);
   if (running)
     return (
       <span className="shrink-0 text-muted-foreground">
-        {steps ? `Working · ${steps}` : "Working"}
+        {by([doing ?? "Working", steps].filter(Boolean).join(" · "))}
       </span>
     );
   if (step.pending)
@@ -214,10 +294,19 @@ function SubtaskStatus({
   if (step.refused)
     return <span className="shrink-0 text-destructive">Blocked</span>;
   if (handedBack)
-    return <span className="shrink-0 text-muted-foreground">Handed back</span>;
+    return (
+      <span className="shrink-0 text-muted-foreground">
+        {by("Handed back")}
+      </span>
+    );
   if (step.failed)
     return <span className="shrink-0 text-warning">Didn't finish</span>;
-  const said = steps || (answered ? ANSWERED_DIRECTLY : "");
+  const ended = endingWord(step.subtask?.ending, neverStarted);
+  if (ended)
+    return <span className="shrink-0 text-muted-foreground">{by(ended)}</span>;
+  const said = [bot, model, steps || (answered ? ANSWERED_DIRECTLY : "")]
+    .filter(Boolean)
+    .join(" · ");
   return said ? (
     <span className="shrink-0 text-muted-foreground">{said}</span>
   ) : null;

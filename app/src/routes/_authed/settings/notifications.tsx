@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ChiefOfStaffSection } from "@/components/chief-of-staff/settings-row";
 import { PageShell } from "@/components/layout/page-shell";
 import { BrowserNotifications } from "@/components/settings/browser-notifications";
 import { CheckInsSection } from "@/components/settings/check-ins";
@@ -21,10 +22,12 @@ export const Route = createFileRoute("/_authed/settings/notifications")({
 function NotificationsPage() {
   return (
     <PageShell
-      description="Choose where you receive updates when you’re away. Set each Bot’s update frequency on its page."
+      description="Choose where you receive updates when you’re away."
+      learnMore="Set each Bot’s update frequency on its page."
       title="Notifications"
     >
       <CheckInsSection />
+      <ChiefOfStaffSection />
       <UpdateRoutingSection />
       <AppRequestRoutingSection />
       <BrowserNotifications />

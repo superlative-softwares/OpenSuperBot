@@ -13,9 +13,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import {
   type ApprovalDecision,
-  type ApprovalInboxData,
-  approvalInboxOptions,
+  type ApprovalQueueData,
+  approvalQueueOptions,
 } from "@/lib/approvals";
+import { withoutOpenBotNotes } from "@/lib/plugins/tool-result";
 import type { ToolOutcome } from "./call";
 import { followView, latestView } from "./panel-view";
 import { fileSize, sentFileOf } from "./sent-file";
@@ -138,7 +139,7 @@ const NO_DECISIONS: StepDecisions = new Map();
  * no line in Activity, and a step declined there had no time once the conversation was opened again.
  */
 export function decisionsIn(
-  inbox: ApprovalInboxData | undefined,
+  inbox: ApprovalQueueData | undefined,
 ): StepDecisions {
   const decisions = new Map<string, StepDecision>();
   for (const request of inbox?.requests ?? []) {
@@ -605,7 +606,9 @@ const FORWARDED_TO_CLIENT = "Forwarded to client";
  */
 export function readOutcome(content: unknown): ToolOutcome | null {
   if (typeof content !== "string") return null;
-  const text = content.trim();
+  // Read from the message itself, so without OpenBot's notes to the model (`withoutOpenBotNotes`):
+  // the run guard's note on a step's last answer made a computer's JSON read as a refusal.
+  const text = withoutOpenBotNotes(content).trim();
   if (!text || text === FORWARDED_TO_CLIENT) return null;
   let parsed: unknown;
   try {
@@ -991,7 +994,7 @@ function commandAskedAbout(call: {
 function decisionIn(content: unknown): "approved" | "declined" | null {
   if (typeof content !== "string") return null;
   try {
-    const parsed: unknown = JSON.parse(content);
+    const parsed: unknown = JSON.parse(withoutOpenBotNotes(content));
     const decision =
       parsed && typeof parsed === "object"
         ? (parsed as { decision?: unknown }).decision
@@ -1127,7 +1130,7 @@ export function useConversationActivity(
   const { copilotkit } = useCopilotKit();
   // The person's answers on the steps' cards: the same inbox the conversation's cards read.
   const decisions = useQuery({
-    ...approvalInboxOptions(),
+    ...approvalQueueOptions(),
     select: decisionsIn,
   }).data;
   useEffect(

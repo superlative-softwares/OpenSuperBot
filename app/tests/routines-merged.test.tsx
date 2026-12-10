@@ -20,6 +20,7 @@ import { NewRoutineButton } from "@/components/routines/new-routine-button";
 import {
   RoutineRoutePage,
   scheduleWords,
+  viewerTimeZone,
 } from "@/components/routines/routine-page";
 import { RoutinesList } from "@/components/routines/routines-list";
 import { mergeRoutines } from "@/lib/routines/merged";
@@ -256,7 +257,7 @@ test("a routine, a goal and a check-in are one list, each in four parts", async 
   const checkInRow = view
     .getByText("The launch brief")
     .closest("a, button") as HTMLElement;
-  expect(within(checkInRow).getByText("Check-in")).toBeTruthy();
+  expect(within(checkInRow).getByText("Proactive")).toBeTruthy();
   expect(checkInRow.textContent).toContain("Once a day · Tells you");
   // One list: no heading names a kind.
   expect(view.queryByRole("heading", { name: /Goals|Check-ins/ })).toBeNull();
@@ -546,11 +547,14 @@ test("a schedule's page pauses it, runs it, shows its runs and deletes it", asyn
   serving({ routines: [routine("r1", "expenses")] });
   const view = draw();
   const details = within(await openSchedule(view));
-  expect(details.getByText("UTC")).toBeTruthy();
+  // The zone is said only where it isn't the reader's own.
+  if (viewerTimeZone() === "UTC")
+    expect(details.queryByText("Time zone")).toBeNull();
+  else expect(details.getByText("UTC")).toBeTruthy();
 
   fireEvent.click(
     details.getByRole("switch", {
-      name: "Enable the routine scheduled Weekdays at 09:00",
+      name: "Turn on the routine scheduled Weekdays at 09:00",
     }),
   );
   await waitFor(() =>

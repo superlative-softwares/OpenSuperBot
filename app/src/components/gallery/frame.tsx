@@ -1,13 +1,17 @@
 import type { ReactNode } from "react";
+import { statusInk } from "@/components/ui/status-tint";
 import { cn } from "@/lib/utils";
 
 export function GalleryFrame({
   title,
   caption,
   action,
+  className,
   pendingTitle,
   children,
 }: {
+  /** For a frame placed in a layout of its own, such as a dashboard's grid: its width and margin. */
+  className?: string;
   title?: string;
   /** One line under the title. The Bot's reason for showing this, not a description of the widget. */
   caption?: string;
@@ -20,7 +24,10 @@ export function GalleryFrame({
   return (
     <figure
       data-slot="gallery-frame"
-      className="my-2 w-full max-w-2xl overflow-hidden rounded-xl border border-border bg-card dark:border-transparent"
+      className={cn(
+        "my-2 w-full max-w-2xl overflow-hidden rounded-xl border border-border bg-card",
+        className,
+      )}
     >
       {(title || action || pendingTitle) && (
         <figcaption className="flex items-start justify-between gap-4 border-b border-border px-4 py-3">
@@ -63,8 +70,8 @@ export type Tone = "neutral" | "positive" | "caution" | "negative";
 const TONES: Record<Tone, string> = {
   neutral: "bg-foreground/5 text-foreground/70",
   positive: "bg-success/10 text-success",
-  caution: "bg-warning/10 text-warning",
-  negative: "bg-red-500/10 text-red-700 dark:text-red-400 dark:bg-red-500/15",
+  caution: statusInk.warning,
+  negative: statusInk.destructive,
 };
 
 export function Badge({

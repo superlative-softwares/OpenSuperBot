@@ -1,6 +1,6 @@
 # Don't break the API. Don't break the database.
 
-OpenBot is live. People run released apps (the web app, OpenBot Desktop, the phone app, the
+OpenBot is live. People run released apps (the web app, OpenBot Desktop, OpenBot Mobile, the
 Recorder) against released servers, and they don't all upgrade on the same day. Every change has to
 keep working for them.
 
@@ -38,7 +38,8 @@ This page is the rules. The detail behind them is in [api-versioning.md](api-ver
    `enum`; the answer gets its own open copy (`PersonRoleAnswer` for `PersonRole`).
 6. **Replace beside the old, then deprecate the old.** Mark it `deprecated: true` with
    `x-deprecation-date` and `x-sunset` (both `YYYY-MM-DD`), the sunset at least 365 days out. Say
-   in its description what to use instead. List it in `CHANGELOG.md`'s Deprecated list. How:
+   in its description what to use instead. Name it in the pull request's release note, under
+   `## Changelog` in its description; the release writes it into `CHANGELOG.md`. How:
    [api/README.md, "Deprecating"](../api/README.md#deprecating).
 
    ```yaml
@@ -90,6 +91,10 @@ oasdiff breaking /tmp/base-openapi.yaml api/openapi.yaml --flatten-allof \
 git show origin/main:api/asyncapi.yaml > /tmp/base-asyncapi.yaml
 bun run api:live:diff /tmp/base-asyncapi.yaml api/asyncapi.yaml
 ```
+
+A change to the spec also has to be served before it merges: CI's `server serves this commit` check
+holds it in the merge queue until the server serves it ([CONTRIBUTING.md, "Changes the server must
+serve"](../CONTRIBUTING.md#changes-the-server-must-serve)).
 
 CI's `API spec` job runs all of these, and also holds the spec to every release of the last 12
 months and to the 12-month window (`scripts/support-window.ts`). What each failure means, and the
@@ -168,11 +173,12 @@ or a migration runs twice. Fix the change, never the list of releases.
 - [ ] I read this page.
 - [ ] Nothing a released app uses is removed, renamed, retyped or tightened in place.
 - [ ] New request inputs are optional; a response enum that will grow is `x-extensible-enum`.
-- [ ] Anything replaced is deprecated with an `x-sunset` at least 365 days out, and listed in the
-      changelog.
+- [ ] Anything replaced is deprecated with an `x-sunset` at least 365 days out, and named in the
+      release note under `## Changelog` in this pull request's description.
 - [ ] Nothing new in `api/accepted-breaking-changes.md` takes anything from a client.
 - [ ] `bun run api:generate` run, and sources, bundle and clients committed together.
 - [ ] Every database change is an expand, or a contract of what a release already out stopped
       using. No merged migration is edited, renumbered or deleted.
 - [ ] `release-policy.json` names the right `database.to`, `database.from` and `fromVersions`.
 - [ ] CI's `API spec` job is green on the exact head.
+- [ ] CI's `server serves this commit` job is green, with the server change paired if it needs one.

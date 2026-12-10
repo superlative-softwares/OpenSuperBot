@@ -10,7 +10,6 @@ import asyncio
 import json
 import logging
 import os
-import re
 from contextlib import aclosing
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -25,6 +24,7 @@ from langchain_core.messages import (
 )
 from langgraph.graph import END
 
+from .model_retries import sort_model_failure
 from .progress_reminder import out_of_sight
 from .progress_updates import ProgressLines, as_lines
 from .thought_signatures import from_thread, sealed_events, with_sealed_calls
@@ -47,6 +47,9 @@ class RunTools:
     # The server retries this run itself (`openbotSendOnce`): the model is asked once per step and
     # a failure is handed back, where the model's own client would have retried it twice first.
     send_once: bool = False
+    # Nobody watches this run (`openbotUnattended`: a routine, a task, a check-in), so a model call
+    # waits out a longer wait the provider asks for (shared/model-retry.json, longestAskedWaitMs).
+    unattended: bool = False
     # Gemini's thought signature for each call this run knows of, by call id: those the thread
     # carried as a call's `encryptedValue`, and those the model gave in this run
     # (thought_signatures.py).
@@ -119,15 +122,13 @@ def provider_refusal(error: BaseException) -> bool:
     return False
 
 
-# What the providers say when the money has run out, in any of their spellings: OpenAI's 429
-# `insufficient_quota` / `credit_balance_exhausted`, xAI's 403 "used all available credits or
-# reached its monthly spending limit", Anthropic's "credit balance is too low" and "usage limits",
-# Google's "exceeded your current quota". The server's `model-billing.ts` reads the same.
-BILLING = re.compile(
-    r"(no credits remaining|credit[_ ]balance|insufficient[_ ]quota|used all available credits"
-    r"|spending limit|exceeded your current quota|usage limits?|purchase (more )?credits)",
-    re.IGNORECASE,
-)
+# A refusal that needs the person to pay, as the one shared retry policy sorts it
+# (shared/model-retry.json): OpenAI's `insufficient_quota`, xAI's "used all available credits",
+# Anthropic's "credit balance is too low" and its spend cap, a 402. Not a daily quota, a limit that
+# resets, which goes to the server in the provider's own words and is said as a usage limit there;
+# and not Gemini's per-minute 429, which says "check your plan and billing details" for every limit
+# it has and is a throttle that passes (its QuotaFailure names the limit).
+BILLING_REASONS = frozenset({"spend", "billing"})
 
 
 def provider_name() -> str:
@@ -207,9 +208,10 @@ def billing_refusal(error: BaseException) -> str | None:
         return None
     if provider_category(error) not in (None, "billing_error"):
         return None
-    said = _provider_detail(error) or str(error)
-    if not BILLING.search(f"{said} {error}"):
+    sorted_answer = sort_model_failure(error)
+    if sorted_answer.cls != "needs_person" or sorted_answer.reason not in BILLING_REASONS:
         return None
+    said = _provider_detail(error) or str(error)
     name = provider_name()
     who = "your model provider" if name == "Your model provider" else name
     return (
@@ -292,7 +294,13 @@ def model_unreachable(error: BaseException) -> bool:
 
     The SDKs' own classes, and httpx's for an SDK that lets them through (Google's). A tool's call
     never raises one here: `_call_tool` answers its own transport errors.
+
+    Not a connection that broke part way: the OpenAI SDK raises the same `APIConnectionError`
+    ("Connection error.") for a stream reset while it reads, from httpx's `ReadError`, and the
+    person was told OpenBot couldn't reach a model that had already answered part way.
     """
+    if dropped_connection(error):
+        return False
     unreached = []
     for module, names in (
         ("openai", ("APIConnectionError",)),  # `APITimeoutError` is one.
@@ -330,6 +338,50 @@ def model_address(error: BaseException) -> str | None:
         port = getattr(url, "port", None)
         return f"{shown}:{port}" if port else shown
     return None
+
+
+def dropped_connection(error: BaseException) -> str | None:
+    """The code of a connection to the model that broke part way through its answer, or None.
+
+    The answer had begun, so somebody was there: not a model nothing answered at, and not a
+    provider's refusal, since nobody said anything. httpx raises `ReadError` ("[Errno 54] Connection
+    reset by peer") or `RemoteProtocolError` ("peer closed connection without sending complete
+    message body") from inside the stream the SDK is reading. Before, the run ended with
+    `RUN_FAILED`. Found on OpenBot Cloud with the TypeScript engine, 2026-12-03: OpenAI's stream
+    broke while a Bot was writing a Google Slides deck into a call, and the person read "The Bot
+    stopped before it finished answering" with no way on.
+
+    A tool's call never raises one here: `_call_tool` answers its own transport errors.
+    """
+    cut = []
+    for module, names in (
+        ("httpx", ("ReadError", "RemoteProtocolError", "WriteError")),
+        ("httpx2", ("ReadError", "RemoteProtocolError", "WriteError")),
+    ):
+        try:
+            loaded = __import__(module)
+        except ImportError:
+            continue
+        cut.extend(getattr(loaded, name) for name in names if hasattr(loaded, name))
+    links = list(_links(error))
+    broken = next((link for link in links if isinstance(link, tuple(cut))), None)
+    if broken is None:
+        return None
+    reset = any(isinstance(link, ConnectionResetError) for link in links) or (
+        "reset by peer" in str(broken).lower()
+    )
+    return "ECONNRESET" if reset else type(broken).__name__
+
+
+def dropped_message(code: str, provider: str) -> str:
+    """The words a dropped connection ends the run with.
+
+    The server reads "Connection dropped" as one (`connection_dropped` in provider-refusal.ts), as it
+    reads Claude Code's "API Error: Connection dropped (ECONNRESET)", and tells the person the
+    connection to their model dropped, with Carry on: the turn may already have done work.
+    """
+    who = "your model provider" if provider == "Your model provider" else provider
+    return f"Connection dropped ({code}) before {who} finished answering."
 
 
 # What the run ends with when nothing answered at the model's address, coded so the server can put
@@ -372,6 +424,7 @@ class ToolAwareAgent(WholeThreadAgent):
             model=model,
             effort=effort,
             send_once=props.get("openbotSendOnce") is True,
+            unattended=props.get("openbotUnattended") is True,
             signatures=from_thread(input.messages or []),
         )
         # The maintained endpoint clones this subclass per request. ContextVar
@@ -432,6 +485,17 @@ class ToolAwareAgent(WholeThreadAgent):
                     message=unreachable_message(address),
                     code=MODEL_UNREACHABLE,
                 )
+            elif dropped := dropped_connection(error):
+                # Coded as a refusal so the server reads the words, which say the connection
+                # dropped. Not `server_error`: behind OpenBot's sign-in proxy the server lets that
+                # category decide, and the person would read that the provider is having problems.
+                logger.warning("The connection to the model dropped part way: %r", error)
+                yield RunErrorEvent(
+                    type=EventType.RUN_ERROR,
+                    message=dropped_message(dropped, provider_name()),
+                    code="OPENBOT_MODEL_REFUSED",
+                    metadata={"errorCategory": "unknown"},
+                )
             elif provider_refusal(error):
                 # Raised, it ended the response stream after RUN_STARTED with no terminal event,
                 # and the provider's reason never reached anyone. Coded as a refusal, so the server
@@ -467,6 +531,9 @@ class ToolAwareAgent(WholeThreadAgent):
         return super()._dispatch_event(event)
 
     async def _handle_single_event(self, event, state):
+        # A step asked again after a passing failure (model_retries.py).
+        async for reconnect in self._reconnect_events(event):
+            yield reconnect
         # A Claude progress update, where the run asked for them, goes on as the Bot's own text.
         progress = current_tools().progress
         async for result in super()._handle_single_event(as_lines(event, progress), state):
@@ -482,6 +549,44 @@ class ToolAwareAgent(WholeThreadAgent):
             dispatched = self._dispatch_event(sealed)
             if dispatched is not None:
                 yield dispatched
+
+    async def _reconnect_events(self, event):
+        """Around a step asked again after a passing failure (model_retries.py).
+
+        Before `openbot.reconnecting` goes on: a call the broken try was still writing is closed, so
+        no call is left open in the caller's thread. It is never run: the snapshot the run ends
+        with holds only the calls the step finally made. Words it had said stay open, and the next
+        try carries them on under the same message.
+
+        `openbot.reconnected` goes ahead of the first thing the next try says.
+        """
+        from ag_ui.core import CustomEvent, ToolCallEndEvent
+
+        from .model_retries import RECONNECTED, RECONNECTING
+
+        kind = event.get("event")
+        run_id = self.active_run["id"]
+        if kind == "on_custom_event" and event.get("name") == RECONNECTING:
+            open_call = self.get_message_in_progress(run_id)
+            if open_call and open_call.get("tool_call_id"):
+                ended = self._dispatch_event(
+                    ToolCallEndEvent(
+                        type=EventType.TOOL_CALL_END, tool_call_id=open_call["tool_call_id"]
+                    )
+                )
+                self.clear_message_in_progress(run_id)
+                if ended is not None:
+                    yield ended
+            self.active_run["openbot_reconnecting"] = True
+        elif kind in ("on_chat_model_stream", "on_chat_model_end") and self.active_run.get(
+            "openbot_reconnecting"
+        ):
+            self.active_run["openbot_reconnecting"] = False
+            back = self._dispatch_event(
+                CustomEvent(type=EventType.CUSTOM, name=RECONNECTED, value={})
+            )
+            if back is not None:
+                yield back
 
 
 # What a system row that is not the server's own is introduced with when it reaches the model.
@@ -598,8 +703,19 @@ def _text(content) -> str:
     return ""
 
 
-def bind_tools(model):
+def bind_tools(model, cache: bool = False):
+    """The model with the run's tools; with `cache`, marked for Anthropic's prompt cache.
+
+    Marked, the tools go in Anthropic's own shape with the last one ending the cached tools, and the
+    request carries the top-level mark for the conversation (prompt_cache.py).
+    """
     tools = current_tools().tools
+    if cache:
+        from .prompt_cache import EPHEMERAL, cached_tools
+
+        if not tools:
+            return model.bind(cache_control=dict(EPHEMERAL))
+        return model.bind_tools(cached_tools(tools), cache_control=dict(EPHEMERAL))
     if not tools:
         return model
     return model.bind_tools(
